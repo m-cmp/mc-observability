@@ -5,6 +5,9 @@
 reads each node's public IP and SSH key from CB-Tumblebug, and runs `stress-ng` or fills the
 disk on the node over SSH. No SSH key has to be copied by hand.
 
+`load.sh` prints its usage and messages in Korean, and `load_en.sh` is the same script in
+English. The examples below use `load.sh`; `load_en.sh` takes the same commands.
+
 ## Prerequisites
 
 - An M-CMP server deployed with mc-admin-cli, where the `mc-infra-manager` (CB-Tumblebug)
@@ -16,7 +19,7 @@ disk on the node over SSH. No SSH key has to be copied by hand.
 
 ## Usage
 
-Copy `load.sh` to the M-CMP server and run it there.
+Copy `load.sh` (or `load_en.sh`) to the M-CMP server and run it there.
 
 ```sh
 ./load.sh list                          # nodes of the Infra (node ID, public IP, status)
