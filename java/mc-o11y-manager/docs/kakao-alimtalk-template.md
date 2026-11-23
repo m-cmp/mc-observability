@@ -54,6 +54,12 @@ the application (in `KakaoTemplateVariable`), not by NCP. The application substi
 | `#{title}` | Direct alert title |
 | `#{message}` | Direct alert message body |
 
+The direct template may also use the alert template variables. A direct send (such as the
+**Test** button of a notification channel) has no alert, so they are filled with test values:
+the counts are `0` and `#{scope}`/`#{targetId}` are `test`. This lets
+`KAKAO_DIRECT_TEMPLATE_CODE` point at the approved alert template while a separate direct
+template is not approved yet.
+
 > If your registered template references a variable that is **not** in this catalog, the
 > application fails fast at send time with the list of supported variables — it never sends a
 > half-rendered message.

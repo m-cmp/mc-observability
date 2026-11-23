@@ -5,6 +5,7 @@ import static com.mcmp.o11ymanager.trigger.infrastructure.external.notification.
 import com.mcmp.o11ymanager.trigger.infrastructure.external.message.alert.AlertEvent;
 import com.mcmp.o11ymanager.trigger.infrastructure.external.notification.Noti;
 import com.mcmp.o11ymanager.trigger.infrastructure.external.notification.type.NotificationType;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.Getter;
@@ -66,10 +67,12 @@ public class KakaoNoti implements Noti {
         String templateCode = kakaoProperties.getDirectTemplateCode();
         requestBody.templateCode = templateCode;
 
+        // A test send has no alert event. Giving the alert variables test values lets
+        // KAKAO_DIRECT_TEMPLATE_CODE point at the approved alert template as well.
+        Map<String, String> values = new LinkedHashMap<>(KakaoTemplateVariable.toTestValues(title));
+        values.put("message", message);
         String template = templateProvider.getContent(templateCode);
-        String content =
-                KakaoTemplateRenderer.render(
-                        templateCode, template, Map.of("title", title, "message", message));
+        String content = KakaoTemplateRenderer.render(templateCode, template, values);
 
         requestBody.messages =
                 recipients.stream().map(recipient -> new Message(recipient, content)).toList();
