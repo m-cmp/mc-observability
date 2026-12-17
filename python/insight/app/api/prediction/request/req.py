@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 from enum import Enum
 
@@ -5,6 +6,7 @@ from fastapi import Path, Query
 from pydantic import BaseModel, Field, validator
 
 from app.core.influxql import query_timestamp
+from config.ConfigManager import ConfigManager
 
 
 class Item(BaseModel):
@@ -39,12 +41,32 @@ class PredictionMetricType(str, Enum):
     system = "system"
 
 
+def _range_hours(value: str) -> int | None:
+    """Hours in a range such as '24h' or '3d', or None if it is not one."""
+    match = re.fullmatch(r"(\d+)([hd])", value.strip())
+    if not match:
+        return None
+    return int(match.group(1)) * (24 if match.group(2) == "d" else 1)
+
+
 class PredictionBody(BaseModel):
     # target_type: str = Field(..., description="The type of the target (vm or mci).", example="vm")
     measurement: PredictionMetricType = Field(
         ..., description="The type of metric being monitored for predictions(cpu, mem, disk, system)", example="cpu"
     )
     prediction_range: str = Field(..., description="Data prediction range as of now (1h~2,160h)", example="24h")
+
+    @validator("prediction_range")
+    def check_prediction_range(cls, v):
+        # The range sizes the Prophet forecast, so an unbounded value can exhaust the worker's memory.
+        hours = _range_hours(v)
+        if hours is None:
+            raise ValueError("prediction_range must be a number of hours or days, such as 24h or 3d")
+        bounds = ConfigManager().get_prediction_config().get("prediction_ranges") or {}
+        low, high = _range_hours(str(bounds.get("min", "1h"))), _range_hours(str(bounds.get("max", "2160h")))
+        if not low <= hours <= high:
+            raise ValueError(f"prediction_range must be between {bounds.get('min', '1h')} and {bounds.get('max', '2160h')}")
+        return v
 
 
 # get history request parameters
