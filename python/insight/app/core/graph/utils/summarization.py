@@ -68,7 +68,11 @@ class ConversationSummarizer:
                 content = str(msg)
             messages_text += f"[{i + 1}] {content}\n"
 
-        formatted_prompt = self.summary_prompt.format(messages=messages_text)
+        if "{messages}" in self.summary_prompt:
+            formatted_prompt = self.summary_prompt.format(messages=messages_text)
+        else:
+            # A prompt without the placeholder (the shipped config has none) still gets the conversation.
+            formatted_prompt = f"{self.summary_prompt.rstrip()}\n\n### Conversation\n{messages_text}"
 
         try:
             # Generate summary using LLM directly
