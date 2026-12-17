@@ -4,6 +4,7 @@ from enum import Enum
 from fastapi import Path, Query
 from pydantic import BaseModel, Field, validator
 
+from app.core.influxql import query_timestamp
 from config.ConfigManager import ConfigManager
 
 
@@ -87,8 +88,8 @@ class GetAnomalyHistoryFilter(BaseModel):
 
     @validator("start_time", pre=True, always=True)
     def set_start_time(cls, v):
-        return v or set_time_delta(12)
+        return query_timestamp(v, "start_time") if v else set_time_delta(12)
 
     @validator("end_time", pre=True, always=True)
     def set_end_time(cls, v):
-        return v or set_time_delta()
+        return query_timestamp(v, "end_time") if v else set_time_delta()

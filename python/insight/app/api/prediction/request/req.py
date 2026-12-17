@@ -4,6 +4,8 @@ from enum import Enum
 from fastapi import Path, Query
 from pydantic import BaseModel, Field, validator
 
+from app.core.influxql import query_timestamp
+
 
 class Item(BaseModel):
     name: str
@@ -84,8 +86,8 @@ class GetPredictionHistoryQuery(BaseModel):
 
     @validator("start_time", pre=True, always=True)
     def set_start_time(cls, v):
-        return v or add_time_delta()
+        return query_timestamp(v, "start_time") if v else add_time_delta()
 
     @validator("end_time", pre=True, always=True)
     def set_end_time(cls, v):
-        return v or add_time_delta(delta=168)
+        return query_timestamp(v, "end_time") if v else add_time_delta(delta=168)

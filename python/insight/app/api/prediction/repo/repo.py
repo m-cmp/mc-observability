@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.prediction.model.models import AgentPlugin
+from app.core.influxql import quote_value
 from config.ConfigManager import ConfigManager
 
 logger = logging.getLogger(__name__)
@@ -66,7 +67,7 @@ class InfluxDBRepository:
         # with the new run in the history view. Scoped to this series only: an Infra-level
         # run must not drop its nodes' series, so it matches node_id = '' (tag absent).
         try:
-            where = " AND ".join(f"\"{k}\" = '{v}'" for k, v in {**tags, "node_id": nodeId or ""}.items())
+            where = " AND ".join(f'"{k}" = {quote_value(v)}' for k, v in {**tags, "node_id": nodeId or ""}.items())
             self.client.query(f'DROP SERIES FROM "{prediction_measurement(measurement)}" WHERE {where}')
         except Exception as exc:
             logger.warning("Failed to clear previous prediction series for %s: %s", measurement, exc)
@@ -94,12 +95,12 @@ class InfluxDBRepository:
         )
 
         conditions = []
-        conditions.append(f"\"ns_id\" = '{nsId}'")
-        conditions.append(f"\"infra_id\" = '{infraId}'")
+        conditions.append(f'"ns_id" = {quote_value(nsId)}')
+        conditions.append(f'"infra_id" = {quote_value(infraId)}')
         # An Infra-level query reads only the Infra series, not its nodes' series.
-        conditions.append(f"\"node_id\" = '{nodeId or ''}'")
-        conditions.append(f"time >= '{start_time}'")
-        conditions.append(f"time <= '{end_time}'")
+        conditions.append(f'"node_id" = {quote_value(nodeId or "")}')
+        conditions.append(f"time >= {quote_value(start_time)}")
+        conditions.append(f"time <= {quote_value(end_time)}")
 
         query += " WHERE " + " AND ".join(conditions)
         query += "GROUP BY time(1h) FILL(null)"

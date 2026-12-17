@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.anomaly.model.models import AgentPlugin, AnomalyDetectionSettings
 from app.api.anomaly.request.req import GetAnomalyHistoryFilter
+from app.core.influxql import quote_value
 from config.ConfigManager import ConfigManager
 
 
@@ -109,12 +110,12 @@ class InfluxDBRepository:
         query = f'SELECT mean("anomaly_score") as "anomaly_score", mean("isAnomaly") as "isAnomaly" FROM "insight"."autogen".f"{measurement}"'
 
         conditions = []
-        conditions.append(f"\"ns_id\" = '{ns_id}'")
-        conditions.append(f"\"infra_id\" = '{infra_id}'")
+        conditions.append(f'"ns_id" = {quote_value(ns_id)}')
+        conditions.append(f'"infra_id" = {quote_value(infra_id)}')
         if node_id:
-            conditions.append(f"\"node_id\" = '{node_id}'")
-        conditions.append(f"time >= '{start_time}'")
-        conditions.append(f"time <= '{end_time}'")
+            conditions.append(f'"node_id" = {quote_value(node_id)}')
+        conditions.append(f"time >= {quote_value(start_time)}")
+        conditions.append(f"time <= {quote_value(end_time)}")
 
         query += " WHERE " + " AND ".join(conditions)
         query += "GROUP BY time(1m) FILL(null)"
