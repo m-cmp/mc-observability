@@ -94,6 +94,8 @@ class AnomalyHistoryService:
         }
 
     def _send_request(self, method: str, url: str, **kwargs):
+        # (connect, read) seconds: a manager that stops answering must not hold the request forever.
+        kwargs.setdefault("timeout", (10, 120))
         if method == "GET":
             return requests.get(url, headers=self.headers, **kwargs)
         elif method == "POST":

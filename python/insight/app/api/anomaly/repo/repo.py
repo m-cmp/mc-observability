@@ -73,6 +73,7 @@ class InfluxDBRepository:
             username=db_info["username"],
             password=db_info["password"],
             database=db_info["database"],
+            timeout=120,
         )
 
     def save_results(self, df: pd.DataFrame, setting: AnomalyDetectionSettings):

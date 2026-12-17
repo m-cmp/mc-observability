@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.prediction.description.description import (
@@ -102,8 +103,8 @@ async def predict_mci(
     db: Session = Depends(get_db),
 ):
     prediction_service = PredictionService(db=db)
-    df = prediction_service.get_data(path_params, body_params)
-    result_dict = prediction_service.predict(df, path_params, body_params)
+    df = await run_in_threadpool(prediction_service.get_data, path_params, body_params)
+    result_dict = await run_in_threadpool(prediction_service.predict, df, path_params, body_params)
     prediction_result = PredictionMCIResult(
         ns_id=path_params.nsId, infra_id=path_params.infraId, measurement=body_params.measurement, values=result_dict
     )
@@ -124,8 +125,8 @@ async def predict_vm(
     db: Session = Depends(get_db),
 ):
     prediction_service = PredictionService(db=db)
-    df = prediction_service.get_data(path_params, body_params)
-    result_dict = prediction_service.predict(df, path_params, body_params)
+    df = await run_in_threadpool(prediction_service.get_data, path_params, body_params)
+    result_dict = await run_in_threadpool(prediction_service.predict, df, path_params, body_params)
     prediction_result = PredictionVMResult(
         ns_id=path_params.nsId,
         infra_id=path_params.infraId,
@@ -148,7 +149,7 @@ async def get_prediction_mci_history(
     path_params: GetHistoryMCIPath = Depends(), query_params: GetPredictionHistoryQuery = Depends()
 ):
     prediction_service = PredictionService()
-    result_dict = prediction_service.get_prediction_history(path_params, query_params)
+    result_dict = await run_in_threadpool(prediction_service.get_prediction_history, path_params, query_params)
 
     prediction_history = PredictionMCIHistory(
         ns_id=path_params.nsId, infra_id=path_params.infraId, measurement=query_params.measurement, values=result_dict
@@ -168,7 +169,7 @@ async def get_prediction_vm_history(
     path_params: GetHistoryVMPath = Depends(), query_params: GetPredictionHistoryQuery = Depends()
 ):
     prediction_service = PredictionService()
-    result_dict = prediction_service.get_prediction_history(path_params, query_params)
+    result_dict = await run_in_threadpool(prediction_service.get_prediction_history, path_params, query_params)
 
     prediction_history = PredictionVMHistory(
         ns_id=path_params.nsId,

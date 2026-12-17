@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.anomaly.description.description import (
@@ -173,7 +174,7 @@ async def get_anomaly_detection_mci_history(
     query_params: GetAnomalyHistoryFilter = Depends(),
 ):
     service = AnomalyHistoryService(path_params=path_params, query_params=query_params)
-    data = service.get_anomaly_detection_results()
+    data = await run_in_threadpool(service.get_anomaly_detection_results)
     return ResBodyAnomalyDetectionHistoryResponse(data=data)
 
 
@@ -188,7 +189,7 @@ async def get_anomaly_detection_vm_history(
     query_params: GetAnomalyHistoryFilter = Depends(),
 ):
     service = AnomalyHistoryService(path_params=path_params, query_params=query_params)
-    data = service.get_anomaly_detection_results()
+    data = await run_in_threadpool(service.get_anomaly_detection_results)
     return ResBodyAnomalyDetectionHistoryResponse(data=data)
 
 
@@ -200,7 +201,7 @@ async def get_anomaly_detection_vm_history(
 )
 async def post_anomaly_detection(settingSeq: int, request: Request, db: Session = Depends(get_db)):
     service = AnomalyService(db=db, seq=settingSeq)
-    score_df = service.anomaly_detection()
+    score_df = await run_in_threadpool(service.anomaly_detection)
     # A metric_anomaly RCA watch on this setting checks the minutes this scoring added.
     await trigger_rca_for_anomaly(db, settingSeq, score_df, rca_graph=request.app.state.rca_graph)
 
