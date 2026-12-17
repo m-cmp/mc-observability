@@ -10,6 +10,7 @@ from app.core.mcp.mcp_context import MCPContext
 
 class AlertQueryService:
     def __init__(self, db: Session = None, mcp_context=None):
+        self.db = db
         self.repo = LogAnalysisRepository(db=db)
         self.session_service = CommonSessionService(db=db)
         if mcp_context is not None and hasattr(mcp_context, "get_all_tools") and not hasattr(mcp_context, "get_agent"):
@@ -39,6 +40,9 @@ class AlertQueryService:
             session.MODEL_NAME,
             connection_id=session.CONNECTION_ID,
         )
+        # The analysis can wait on the LLM for minutes; give the DB connection back to the pool first.
+        if self.db is not None:
+            self.db.close()
         await self.mcp_context.get_agent(llm)
 
         query_result = await self.mcp_context.aquery(session_id, message)
