@@ -18,7 +18,9 @@ logger = logging.getLogger(__name__)
 class MCPContext:
     def __init__(self, mcp_manager, analysis_type: str | None = None):
         self.config = ConfigManager()
-        self.memory = AsyncSqliteSaver(aiosqlite.connect("checkpoints/checkpoints.sqlite", check_same_thread=False))
+        # Each aiosqlite connection runs its own thread; aclose() ends it when the request is done.
+        self._checkpoint_conn = aiosqlite.connect("checkpoints/checkpoints.sqlite", check_same_thread=False)
+        self.memory = AsyncSqliteSaver(self._checkpoint_conn)
         self.mcp_manager = mcp_manager
         self.analysis_type = analysis_type
         self.tools = None
@@ -76,7 +78,9 @@ class MCPContext:
 
             if self.analysis_type == "log":
                 llm_with_tools = llm.bind_tools(tools=self.tools)
-                self.agent = await create_conversation_graph(llm=llm_with_tools, tools=self.tools, config=self.config)
+                self.agent = await create_conversation_graph(
+                    llm=llm_with_tools, tools=self.tools, config=self.config, checkpointer=self.memory
+                )
             else:
                 self.agent = create_agent(model=llm, tools=self.tools, checkpointer=self.memory)
         except Exception as e:
@@ -239,6 +243,10 @@ class MCPContext:
     @staticmethod
     def create_config(session_id):
         return {"configurable": {"thread_id": f"{session_id}", "checkpoint_ns": ""}}
+
+    async def aclose(self):
+        """Close the checkpoint connection and end its thread."""
+        await self._checkpoint_conn.close()
 
     async def get_chat_history(self, session_id):
         config = self.create_config(session_id)

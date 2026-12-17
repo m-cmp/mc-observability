@@ -18,6 +18,14 @@ class AlertQueryService:
             self.mcp_context = mcp_context
 
     async def query(self, body: PostQueryBody):
+        try:
+            return await self._query(body)
+        finally:
+            aclose = getattr(self.mcp_context, "aclose", None)
+            if aclose is not None:
+                await aclose()
+
+    async def _query(self, body: PostQueryBody):
         message = body.message
         session = self.session_service.get_or_create_session(
             analysis_type="alert",

@@ -26,15 +26,18 @@ class GraphBuilder:
         self.graph_builder = None
         self.checkpointer = None
 
-    async def initialize(self, checkpoint_path: str = "checkpoints/checkpoints.sqlite"):
+    async def initialize(self, checkpoint_path: str = "checkpoints/checkpoints.sqlite", checkpointer=None):
         """
         Initialize the graph builder with checkpointing.
 
         Args:
-            checkpoint_path: Path to SQLite checkpoint database
+            checkpoint_path: Path to SQLite checkpoint database, used when no checkpointer is given
+            checkpointer: Checkpointer to use; its owner closes it
         """
-        conn = await aiosqlite.connect(checkpoint_path, check_same_thread=False)
-        self.checkpointer = AsyncSqliteSaver(conn)
+        if checkpointer is None:
+            conn = await aiosqlite.connect(checkpoint_path, check_same_thread=False)
+            checkpointer = AsyncSqliteSaver(conn)
+        self.checkpointer = checkpointer
         self.graph_builder = StateGraph(State)
 
     def _create_call_model_node(self):
@@ -105,23 +108,26 @@ class GraphBuilder:
         """
         return self.graph_builder.compile(checkpointer=self.checkpointer)
 
-    async def build_graph(self, checkpoint_path: str = "checkpoints/checkpoints.sqlite"):
+    async def build_graph(self, checkpoint_path: str = "checkpoints/checkpoints.sqlite", checkpointer=None):
         """
         Build complete conversation graph with all nodes and edges.
 
         Args:
             checkpoint_path: Path to SQLite checkpoint database
+            checkpointer: Checkpointer to use instead of opening checkpoint_path
 
         Returns:
             Compiled graph ready for execution
         """
-        await self.initialize(checkpoint_path)
+        await self.initialize(checkpoint_path, checkpointer)
         self.add_nodes()
         self.add_edges()
         return await self.compile()
 
 
-async def create_conversation_graph(llm, tools, config, checkpoint_path: str = "checkpoints/checkpoints.sqlite"):
+async def create_conversation_graph(
+    llm, tools, config, checkpoint_path: str = "checkpoints/checkpoints.sqlite", checkpointer=None
+):
     """
     Convenience function to create a complete conversation graph.
 
@@ -130,9 +136,10 @@ async def create_conversation_graph(llm, tools, config, checkpoint_path: str = "
         tools: List of available tools
         config: Configuration manager instance
         checkpoint_path: Path to SQLite checkpoint database
+        checkpointer: Checkpointer to use instead of opening checkpoint_path
 
     Returns:
         Compiled graph ready for execution
     """
     builder = GraphBuilder(llm=llm, tools=tools, config=config)
-    return await builder.build_graph(checkpoint_path)
+    return await builder.build_graph(checkpoint_path, checkpointer)
