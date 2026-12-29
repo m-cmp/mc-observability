@@ -85,7 +85,12 @@ class ConfigManager:
 
     def get_o11y_config(self):
         o11y = self.config.get("common", {}).get("MC-O11Y", {})
-        return {"url": o11y.get("URL", ""), "port": o11y.get("PORT", "")}
+        return {
+            "url": o11y.get("URL", ""),
+            "port": o11y.get("PORT", ""),
+            "username": os.getenv("O11Y_AUTH_USERNAME", o11y.get("USERNAME", "default")),
+            "password": os.getenv("O11Y_AUTH_PASSWORD", o11y.get("PASSWORD", "default")),
+        }
 
     def get_mcp_config(self):
         """Return the declarative MCP server map: {name: {url, transport, enabled?, ...}}."""

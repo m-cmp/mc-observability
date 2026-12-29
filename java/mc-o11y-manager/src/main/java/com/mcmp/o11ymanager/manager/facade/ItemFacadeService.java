@@ -7,6 +7,7 @@ import com.mcmp.o11ymanager.manager.dto.plugin.PluginDefDTO;
 import com.mcmp.o11ymanager.manager.dto.tumblebug.TumblebugInfra;
 import com.mcmp.o11ymanager.manager.enums.ResponseCode;
 import com.mcmp.o11ymanager.manager.exception.config.TelegrafConfigException;
+import com.mcmp.o11ymanager.manager.security.TelegrafPluginConfigValidator;
 import com.mcmp.o11ymanager.manager.service.interfaces.AgentPluginDefService;
 import com.mcmp.o11ymanager.manager.service.interfaces.InfluxDbService;
 import com.mcmp.o11ymanager.manager.service.interfaces.TumblebugService;
@@ -40,6 +41,7 @@ public class ItemFacadeService {
     private final AgentPluginDefService agentPluginDefService;
     private final InfluxDbService influxDbService;
     private final VMService vmService;
+    private final TelegrafPluginConfigValidator telegrafPluginConfigValidator;
 
     private static final Pattern INPUT_PATTERN = Pattern.compile("\\[\\[inputs\\.(\\w+)]]");
 
@@ -49,6 +51,23 @@ public class ItemFacadeService {
 
     public void addTelegrafPlugin(
             String nsId, String infraId, String nodeId, MonitoringItemRequestDTO dto) {
+
+        telegrafPluginConfigValidator.validateRawConfig(dto.getPluginConfig());
+
+        // Find and validate plugin definition before contacting target VM
+        PluginDefDTO pluginDef =
+                agentPluginDefService.getAllPluginDefinitions().stream()
+                        .filter(def -> def.getSeq().equals(dto.getPluginSeq()))
+                        .findFirst()
+                        .orElseThrow(
+                                () ->
+                                        new TelegrafConfigException(
+                                                ResponseCode.NOT_FOUND,
+                                                "Plugin definition not found"));
+
+        String decodedConfig =
+                telegrafPluginConfigValidator.validateAndDecode(
+                        pluginDef.getPluginId(), dto.getPluginConfig());
 
         ReentrantLock hostLock = vmService.getHostLock(nsId, infraId, nodeId);
 
@@ -70,17 +89,6 @@ public class ItemFacadeService {
                 throw new TelegrafConfigException(ResponseCode.VM_CONNECTION_FAILED, errorMsg);
             }
 
-            // Find plugin
-            PluginDefDTO pluginDef =
-                    agentPluginDefService.getAllPluginDefinitions().stream()
-                            .filter(def -> def.getSeq().equals(dto.getPluginSeq()))
-                            .findFirst()
-                            .orElseThrow(
-                                    () ->
-                                            new TelegrafConfigException(
-                                                    ResponseCode.NOT_FOUND,
-                                                    "Plugin definition not found"));
-
             // read config
             String configContent =
                     tumblebugService.executeCommand(
@@ -98,7 +106,6 @@ public class ItemFacadeService {
             }
 
             // add plugin
-            String decodedConfig = new String(Base64.getDecoder().decode(dto.getPluginConfig()));
             String newPluginSection = pluginDef.getPluginId() + "\n" + decodedConfig + "\n\n";
 
             // add config section
@@ -130,6 +137,8 @@ public class ItemFacadeService {
 
     public void updateTelegrafPlugin(
             String nsId, String infraId, String nodeId, MonitoringItemUpdateDTO dto) {
+
+        telegrafPluginConfigValidator.validateRawConfig(dto.getPluginConfig());
 
         ReentrantLock hostLock = vmService.getHostLock(nsId, infraId, nodeId);
 
@@ -180,7 +189,10 @@ public class ItemFacadeService {
                                                     "Plugin not found in current config"));
 
             // update plugin section
-            String decodedNewConfig = new String(Base64.getDecoder().decode(dto.getPluginConfig()));
+            String pluginId = toPluginId(vmItem.getName(), vmItem.getPluginType());
+            String decodedNewConfig =
+                    telegrafPluginConfigValidator.validateAndDecode(
+                            pluginId, dto.getPluginConfig());
             String updatedConfig =
                     replacePluginInConfig(configContent, vmItem.getName(), decodedNewConfig);
 
@@ -388,7 +400,8 @@ public class ItemFacadeService {
                 configBuilder = new StringBuilder();
 
             } else if (currentPlugin != null && !line.isEmpty()) {
-                if (line.startsWith("[[")) {
+                if (line.startsWith("[[")
+                        && !line.startsWith("[[inputs." + currentPlugin.getName() + ".")) {
                     String config = configBuilder.toString().trim();
                     String encodedConfig = Base64.getEncoder().encodeToString(config.getBytes());
                     currentPlugin.setConfig(encodedConfig);
@@ -415,16 +428,20 @@ public class ItemFacadeService {
             String configContent, String pluginName, String newConfig) {
         String[] lines = configContent.split("\n");
         StringBuilder result = new StringBuilder();
+        String expectedHeader = "[[inputs." + pluginName + "]]";
+        String subtablePrefix = "[[inputs." + pluginName + ".";
         boolean inVMPlugin = false;
 
         for (String line : lines) {
             String trimmedLine = line.trim();
 
-            if (trimmedLine.matches("\\[\\[inputs\\." + pluginName + "]]")) {
+            if (trimmedLine.equals(expectedHeader)) {
                 inVMPlugin = true;
-                result.append("[[inputs.").append(pluginName).append("]]\n");
+                result.append(expectedHeader).append("\n");
                 result.append(newConfig).append("\n");
-            } else if (inVMPlugin && trimmedLine.startsWith("[[")) {
+            } else if (inVMPlugin
+                    && trimmedLine.startsWith("[[")
+                    && !trimmedLine.startsWith(subtablePrefix)) {
                 inVMPlugin = false;
                 result.append(line).append("\n");
             } else if (!inVMPlugin) {
@@ -438,14 +455,18 @@ public class ItemFacadeService {
     private String removePluginFromConfig(String configContent, String pluginName) {
         String[] lines = configContent.split("\n");
         StringBuilder result = new StringBuilder();
+        String expectedHeader = "[[inputs." + pluginName + "]]";
+        String subtablePrefix = "[[inputs." + pluginName + ".";
         boolean inVMPlugin = false;
 
         for (String line : lines) {
             String trimmedLine = line.trim();
 
-            if (trimmedLine.matches("\\[\\[inputs\\." + pluginName + "]]")) {
+            if (trimmedLine.equals(expectedHeader)) {
                 inVMPlugin = true;
-            } else if (inVMPlugin && trimmedLine.startsWith("[[")) {
+            } else if (inVMPlugin
+                    && trimmedLine.startsWith("[[")
+                    && !trimmedLine.startsWith(subtablePrefix)) {
                 inVMPlugin = false;
                 result.append(line).append("\n");
             } else if (!inVMPlugin) {

@@ -4,6 +4,7 @@ import com.mcmp.o11ymanager.manager.dto.common.ErrorResponse;
 import com.mcmp.o11ymanager.manager.enums.ResponseCode;
 import com.mcmp.o11ymanager.manager.exception.agent.AgentStatusException;
 import com.mcmp.o11ymanager.manager.exception.config.ConfigInitException;
+import com.mcmp.o11ymanager.manager.exception.config.TelegrafConfigException;
 import com.mcmp.o11ymanager.manager.exception.host.BadRequestException;
 import com.mcmp.o11ymanager.manager.exception.host.HostAgentTaskProcessingException;
 import jakarta.persistence.EntityNotFoundException;
@@ -76,6 +77,17 @@ public class ManagerExceptionHandler {
     protected ResponseEntity<ErrorResponse> handleDBError(DataIntegrityViolationException e) {
         return ErrorResponse.of(
                 UUID.randomUUID().toString(), ResponseCode.INTERNAL_SERVER_ERROR, "DB 제약조건 위반 발생");
+    }
+
+    @ExceptionHandler(TelegrafConfigException.class)
+    protected ResponseEntity<ErrorResponse> handleTelegrafConfig(TelegrafConfigException e) {
+        String requestId = UUID.randomUUID().toString();
+        ResponseCode code =
+                e.getResponseCode() != null
+                        ? e.getResponseCode()
+                        : ResponseCode.INTERNAL_SERVER_ERROR;
+        log.error("RequestID={}, TelegrafConfig error [{}]: {}", requestId, code, e.getMessage());
+        return ErrorResponse.of(requestId, code, e.getMessage());
     }
 
     @ExceptionHandler(HostAgentTaskProcessingException.class)

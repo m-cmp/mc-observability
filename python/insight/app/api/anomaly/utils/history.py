@@ -1,3 +1,4 @@
+import base64
 from datetime import datetime
 
 import numpy as np
@@ -18,9 +19,15 @@ class AnomalyHistoryService:
         self.repo = InfluxDBRepository()
         self.path_params = path_params
         self.query_params = query_params
-        self.o11y_url = config.get_o11y_config()["url"]
-        self.o11y_port = config.get_o11y_config()["port"]
+        o11y_config = config.get_o11y_config()
+        self.o11y_url = o11y_config["url"]
+        self.o11y_port = o11y_config["port"]
         self.headers = {"Content-Type": "application/json"}
+        if o11y_config.get("username") and o11y_config.get("password"):
+            basic = base64.b64encode(
+                f"{o11y_config['username']}:{o11y_config['password']}".encode("utf-8")
+            ).decode("ascii")
+            self.headers["Authorization"] = f"Basic {basic}"
 
     def get_anomaly_detection_results(self):
         results = self.repo.query_anomaly_detection_results(

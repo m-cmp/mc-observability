@@ -6,6 +6,14 @@ server:
 deploy:
   site-code: ${SITE_CODE:m-cmp}
 
+o11y:
+  auth:
+    enabled: ${O11Y_AUTH_ENABLED:true}
+    username: ${O11Y_AUTH_USERNAME:default}
+    password: ${O11Y_AUTH_PASSWORD:default}
+    iam-certs-url: ${O11Y_IAM_CERTS_URL:}
+    jwks-cache-ttl-seconds: ${O11Y_JWKS_CACHE_TTL_SECONDS:300}
+
 spring:
   application:
     name: ${SPRING_APP_NAME:mc-o11y-manager}

@@ -18,7 +18,12 @@ services:
       - internal_network
       - external_network
     ports:
-      - 18080:18080
+      - "127.0.0.1:18080:18080"
+    environment:
+      - O11Y_AUTH_ENABLED=${O11Y_AUTH_ENABLED:-true}
+      - O11Y_AUTH_USERNAME=${O11Y_AUTH_USERNAME:-default}
+      - O11Y_AUTH_PASSWORD=${O11Y_AUTH_PASSWORD:-default}
+      - O11Y_IAM_CERTS_URL=${O11Y_IAM_CERTS_URL:-}
     depends_on:
       mc-observability-grafana:
         condition: service_healthy
@@ -404,6 +409,8 @@ services:
       - LLM_CREDENTIAL_KEY=${LLM_CREDENTIAL_KEY:-}
       - RCA_ANALYSIS_TIMEOUT_SECONDS=${RCA_ANALYSIS_TIMEOUT_SECONDS:-}
       - RCA_LLM_REQUEST_TIMEOUT_SECONDS=${RCA_LLM_REQUEST_TIMEOUT_SECONDS:-}
+      - O11Y_AUTH_USERNAME=${O11Y_AUTH_USERNAME:-default}
+      - O11Y_AUTH_PASSWORD=${O11Y_AUTH_PASSWORD:-default}
     volumes:
       - shared_logs:/mc-insight/log:rw
       - insight_secrets:/mc-insight/secrets:rw
@@ -434,6 +441,8 @@ services:
     environment:
       - TZ=Asia/Seoul
       - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=mysql+mysqldb://mc-agent:mc-agent@mc-observability-maria:3306/mc_airflow
+      - O11Y_AUTH_USERNAME=${O11Y_AUTH_USERNAME:-default}
+      - O11Y_AUTH_PASSWORD=${O11Y_AUTH_PASSWORD:-default}
     networks:
       - internal_network
       - external_network
