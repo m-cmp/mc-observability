@@ -1,6 +1,8 @@
 from influxdb import InfluxDBClient
 from collections import defaultdict
 from urllib.parse import urlparse
+import base64
+import os
 import warnings
 import pandas as pd
 from downsampling_utils.downsampling import weighted_moving_average, data_reduction
@@ -9,11 +11,21 @@ import requests
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 
+def build_o11y_headers():
+    headers = {"Content-Type": "application/json"}
+    username = os.getenv("O11Y_AUTH_USERNAME", "default")
+    password = os.getenv("O11Y_AUTH_PASSWORD", "default")
+    if username and password:
+        basic = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+        headers["Authorization"] = f"Basic {basic}"
+    return headers
+
+
 class DataProcessor:
     def __init__(self, api_base_url: str, metric_info_list):
         self.api_base_url = api_base_url
         self.metric_info_list = metric_info_list
-        self.headers = {"Content-Type": "application/json"}
+        self.headers = build_o11y_headers()
 
     def process_measurements(self):
         influx_servers = self._get_influx_servers()

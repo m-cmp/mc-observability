@@ -2,7 +2,7 @@ from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
 from airflow.models import Variable
 from datetime import datetime
-from downsampling_utils.multi import DataProcessor
+from downsampling_utils.multi import DataProcessor, build_o11y_headers
 import requests
 import pendulum
 
@@ -20,7 +20,7 @@ api_base_url = Variable.get('API_BASE_URL')
 
 def data_down_sampling():
     api_url = api_base_url + f'/monitoring/influxdb/measurement'
-    response = requests.get(api_url)
+    response = requests.get(api_url, headers=build_o11y_headers())
     response.raise_for_status()
 
     response_data = response.json()

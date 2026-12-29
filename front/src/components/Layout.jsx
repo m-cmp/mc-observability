@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, useParams, useNavigate, useLocation } from 'react-router-dom';
 import useBasePath from '../hooks/useBasePath';
 import useFollowParentNamespace from '../hooks/useFollowParentNamespace';
-import { setApiToken } from '../api/client';
 import { getInfraList, getInfra } from '../api/tumblebug';
 
 // Idle = black text (no color). Active = per-feature colored background + white
@@ -26,14 +25,8 @@ export default function Layout() {
 
   const currentSection = navItems.find((n) => location.pathname.includes(`/${n.path}/`))?.path || 'monitoring';
 
-  const [bypassAuth] = useState(true);
-
   const [infraList, setInfraList] = useState([]);
   const [nodeList, setNodeList] = useState([]);
-
-  useEffect(() => {
-    if (bypassAuth) setApiToken('bypass');
-  }, [bypassAuth]);
 
   // NS change -> refresh Infra list
   const loadInfraList = useCallback(async (ns) => {
